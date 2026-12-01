@@ -28,7 +28,7 @@ for(const k of ['shifts','parked','corrections','audit','damaged']) if(!db[k])db
 let dirty=true;
 function save(){if(!dirty)return;dirty=false;fs.writeFileSync(FILE+'.tmp',JSON.stringify(db));fs.renameSync(FILE+'.tmp',FILE);
   const day=new Date().toISOString().slice(0,10),bk=path.join(DIR,'backup-'+day+'.json');if(!fs.existsSync(bk))fs.copyFileSync(FILE,bk);}
-setInterval(save,2000);
+setInterval(()=>save(),2000);
 // Optional Hugging Face dataset sync (durable demo persistence across restarts)
 const HF_REPO=process.env.HF_DATA_REPO,HF_TOK=process.env.HF_TOKEN;let pushTimer=null,pushing=false;
 function push(){if(!HF_REPO||!HF_TOK)return Promise.resolve();if(pushing){clearTimeout(pushTimer);pushTimer=setTimeout(push,8000);return Promise.resolve()}
