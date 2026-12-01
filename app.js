@@ -30,7 +30,9 @@ function badg(){const q=Q.get();let b=document.querySelector('#offb');
     b.className=ON?'sync':'off';
     b.textContent=!ON?'🔴 أوفلاين'+(q.length?' — '+q.length+' فاتورة مستنية رفع':''):'🟠 '+q.length+' فاتورة مستنية رفع';
     b.style.display='block'}else if(b)b.style.display='none'}
-async function trySync(){const q=Q.get();if(!q.length||!ON)return;
+let syncing=false;
+async function trySync(){const q=Q.get();if(!q.length||!token||syncing)return;syncing=true;try{await trySync2(q)}finally{syncing=false}}
+async function trySync2(q){
   let j;try{j=await api('/api/op',{op:'syncSales',data:{sales:q}})}catch(e){return}
   const res=(j.result&&j.result.results)||[];const done=res.filter(r=>r.ok).map(r=>r.cuid);
   Q.set(q.filter(s=>!done.includes(s.cuid)));
@@ -90,7 +92,7 @@ const NAV=[['dash','▦','الرئيسية'],['pos','◉','الكاشير'],['sh
 function render(){const app=$('#app');
   if(LIC&&LIC.state==='locked'){lockScreen();return}
   if(!D){app.innerHTML='<div class="login card"><div class="brand">إدارة المحل</div><p class="mute">سجل دخول للمتابعة</p><div class="f"><input id="lu" placeholder="اسم المستخدم" autocapitalize="none"></div><div class="f"><input id="lp" type="password" placeholder="الرقم السري" inputmode="numeric"></div><button class="btn big" id="lb">دخول</button></div>';
-    const go=async()=>{try{const j=await api('/api/login',{username:$('#lu').value.trim(),pin:$('#lp').value});token=j.token;localStorage.tok=token;await load();idx();view='dash';render()}catch(e){toast(e.message,1)}};$('#lb').onclick=go;$('#lp').onkeydown=e=>{if(e.key==='Enter')go()};return}
+    const go=async()=>{try{const j=await api('/api/login',{username:$('#lu').value.trim(),pin:$('#lp').value});token=j.token;localStorage.tok=token;await load();idx();view='dash';render();trySync()}catch(e){toast(e.message,1)}};$('#lb').onclick=go;$('#lp').onkeydown=e=>{if(e.key==='Enter')go()};return}
   const items=NAV.filter(n=>!n[3]||(n[3]===1&&isMgr())||(n[3]==='ns'&&!isOwner())||(n[3]==='o'&&isOwner()));
   const nav=items.map((n,i)=>'<button class="nav '+(i>3?'extra ':'')+(view===n[0]?'on':'')+'" data-v="'+n[0]+'"><i>'+n[1]+'</i>'+n[2]+'</button>').join('');
   const sheet='<div class="sheet" id="sheet"><div class="sheet-in"><div class="sheet-h">كل الشاشات<button id="sheetx">✕</button></div><div class="sheet-g">'+items.map(n=>'<button class="snav" data-v="'+n[0]+'"><i>'+n[1]+'</i>'+esc(n[2])+'</button>').join('')+'</div></div></div>';
