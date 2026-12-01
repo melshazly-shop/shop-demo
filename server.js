@@ -93,8 +93,9 @@ const ops={
   if(s.variance!==0)log(u,'فرق درج','فرق '+s.variance+' على '+s.user,{kind:'variance',amount:s.variance,branch:s.branch,subject:s.user,subjectId:s.userId});
   return s},
  // ---- sales ----
- sale(u,{branch,items,discount,pay,ref,note,paid,approver}){
+ sale(u,{branch,items,discount,pay,ref,note,paid,approver,date}){
   branch=branchOf(u,branch);if(!items||!items.length)err('الفاتورة فاضية');
+  let when=new Date();if(date){if(u.role!=='owner')err('تسجيل فاتورة بتاريخ قديم للمالك فقط');when=new Date(date);if(isNaN(when))err('تاريخ غير صحيح')}
   let sh=null;if(u.role!=='owner'){sh=openShift(u);if(!sh)err('افتح الوردية الأول');if(sh.branch!==branch)err('الوردية على فرع تاني')}
   let orig=null;if(ref){orig=db.sales.find(s=>s.no===+ref&&!s.ref&&!s.voidOf);if(!orig)err('فاتورة أصلية مش موجودة');if(orig.voided)err('الفاتورة دي ملغية');if(u.role!=='owner'&&orig.branch!==branch)err('فاتورة من فرع تاني')}
   let sub=0,gross=0;const lines=[],reasons=[],cum={},oos=[];let level='cashier';const up=l=>{if(rank[l]>rank[level])level=l};
@@ -118,7 +119,7 @@ const ops={
   const total=sub-disc;let pd=(paid===''||paid==null)?total:+paid;if(isNaN(pd))err('المبلغ المدفوع غير صحيح');
   if(total>0&&pd<total)err('المدفوع أقل من إجمالي الفاتورة');if(total<=0)pd=total;
   for(const l of lines)applyLine(branch,l,-1);
-  const s={id:uid(),no:++db.seq.inv,date:new Date().toISOString(),branch,user:u.name,userId:u.id,shiftId:sh&&sh.id,items:lines,discount:disc,total,paid:pd,change:Math.max(0,pd-total),pay:pay||'cash',ref:orig?orig.no:null,noRcpt,note:note||''};
+  const s={id:uid(),no:++db.seq.inv,date:when.toISOString(),branch,user:u.name,userId:u.id,shiftId:sh&&sh.id,items:lines,discount:disc,total,paid:pd,change:Math.max(0,pd-total),pay:pay||'cash',ref:orig?orig.no:null,noRcpt,note:note||''};
   db.sales.push(s);
   const ex=ap?{approver:ap.name}:{};
   log(u,s.ref||noRcpt?'مرتجع/استبدال':'بيع','فاتورة '+s.no+' = '+s.total,{kind:'sale',amount:total,branch,...ex});
