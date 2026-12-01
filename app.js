@@ -403,6 +403,6 @@ VIEWS.exc=async m=>{const to=S.ex_to||day(new Date()),from=S.ex_fr||(()=>{const 
 (async()=>{let c=null;try{c=JSON.parse(localStorage.cache||'null')}catch(e){}
   try{LIC=await (await fetch('/api/license',{method:'POST'})).json()}catch(e){}
   if(token&&!(LIC&&LIC.state==='locked')){try{await load();idx()}catch(e){D=null;
-    if(c&&licOkOffline(c)&&c.D){D=c.D;LIC=c.lic;ON=false;try{idx()}catch(e2){D=null}}}}
+    if(e&&e.net&&c&&licOkOffline(c)&&c.D){D=c.D;LIC=c.lic;ON=false;try{idx()}catch(e2){D=null}}}}
   if(!LIC&&c&&c.lic)LIC=c.lic;render();badg()})();
 setInterval(()=>{if(D&&!document.querySelector('#modal .mbox')&&['dash','transfer'].includes(view)&&document.activeElement.tagName!=='INPUT')load().then(()=>{idx();render()}).catch(()=>{})},60000);
