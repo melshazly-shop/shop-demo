@@ -39,9 +39,18 @@ td{padding:9px 8px;border-bottom:1px solid #f0ece4;vertical-align:middle}tr:last
 .login{max-width:360px;margin:12vh auto;text-align:center}.login .brand{color:var(--pri);font-size:30px}
 .empty{text-align:center;color:var(--mute);padding:26px}
 .alert{background:#f6ecd6;border:1px solid #e6d3a2;color:#6b5220;padding:12px 16px;border-radius:12px;margin-bottom:14px;cursor:pointer}
+.morebtn{display:none}
+.sheet{display:none}.sheet.open{display:block;position:fixed;inset:0;background:rgba(20,25,23,.45);z-index:50}
+.sheet-in{position:absolute;bottom:0;left:0;right:0;background:var(--bg);border-radius:20px 20px 0 0;padding:16px 16px 28px;max-height:76vh;overflow:auto}
+.sheet-h{display:flex;justify-content:space-between;align-items:center;font-weight:700;margin-bottom:12px;color:var(--pri);font-size:17px}
+.sheet-h button{border:0;background:#e9e4d8;border-radius:50%;width:36px;height:36px;font-size:15px;cursor:pointer}
+.sheet-g{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.snav{display:flex;flex-direction:column;align-items:center;gap:7px;padding:15px 6px;border:1px solid var(--line);border-radius:14px;background:var(--card);font-size:13px;cursor:pointer;font-family:inherit;color:var(--ink)}
+.snav i{font-style:normal;font-size:22px;color:var(--pri)}
 @media(max-width:820px){
  .layout{display:block}.side{position:fixed;bottom:0;top:auto;height:62px;width:100%;flex-direction:row;padding:4px;overflow-x:auto;z-index:20;gap:0}
- .brand,.side .who{display:none}.nav{flex-direction:column;gap:2px;padding:6px 10px;font-size:11px;width:auto;min-width:62px;flex-shrink:0;align-items:center;text-align:center}.nav i{font-size:19px}
+ .brand,.side .who,.side .lic-pill{display:none}.nav{flex-direction:column;gap:2px;padding:6px 10px;font-size:11px;width:auto;min-width:62px;flex-shrink:0;align-items:center;text-align:center}.nav i{font-size:19px}
+ .nav.extra{display:none}.morebtn{display:flex}
  .main{padding:14px 12px 84px}.g4{grid-template-columns:1fr 1fr}.g2,.g3,.pos-wrap{grid-template-columns:1fr}.kpi .v{font-size:21px}.top h1{font-size:19px}
 }
 @media print{body *{visibility:hidden}}
