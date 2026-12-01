@@ -1,6 +1,6 @@
 'use strict';
 // App-shell cache for offline cold starts. Bump VER on every deploy so updates replace old caches.
-const VER='shell-2026-12-01b';
+const VER='shell-2026-12-01c';
 const SHELL=['/index.html','/app.css','/app.js'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(VER).then(c=>c.addAll(SHELL)).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==VER).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});
