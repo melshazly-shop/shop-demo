@@ -1,1 +1,1 @@
-{"name":"shop-demo","version":"1.0.0","scripts":{"start":"node boot.js"},"engines":{"node":">=20"}}
+{"name":"shop-demo","version":"1.1.0","scripts":{"start":"node boot.js"},"engines":{"node":">=20"}}
