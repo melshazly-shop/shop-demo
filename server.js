@@ -248,7 +248,7 @@ const fails={};
 http.createServer((req,res)=>{
   const send=(c,o)=>{res.writeHead(c,{'content-type':'application/json;charset=utf-8'});res.end(JSON.stringify(o))};
   if(req.url.startsWith('/img/')){if(!LIC.ok()){res.writeHead(402);return res.end()}const pid=req.url.slice(5).split('?')[0];const d=db.images[pid];const m=d&&/^data:(image\/[a-z]+);base64,(.*)$/.exec(d);if(!m){res.writeHead(404);return res.end()}res.writeHead(200,{'content-type':m[1],'cache-control':'public,max-age=31536000,immutable'});return res.end(Buffer.from(m[2],'base64'))}
-  if(!req.url.startsWith('/api/')){let f=req.url.split('?')[0];if(f==='/')f='/index.html';const PUBD=fs.existsSync(path.join(__dirname,'public'))?path.join(__dirname,'public'):__dirname;if(PUBD===__dirname&&!['/index.html','/app.css','/app.js'].includes(f)){res.writeHead(404);return res.end()}
+  if(!req.url.startsWith('/api/')){let f=req.url.split('?')[0];if(f==='/')f='/index.html';const PUBD=fs.existsSync(path.join(__dirname,'public'))?path.join(__dirname,'public'):__dirname;if(PUBD===__dirname&&!['/index.html','/app.css','/app.js','/sw.js'].includes(f)){res.writeHead(404);return res.end()}
     const p=path.join(PUBD,path.normalize(f));
     if(!p.startsWith(PUBD)||!fs.existsSync(p)){res.writeHead(404);return res.end()}
     res.writeHead(200,{'content-type':MIME[path.extname(p)]||'application/octet-stream','cache-control':'no-cache'});return fs.createReadStream(p).pipe(res)}
