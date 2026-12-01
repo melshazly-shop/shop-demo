@@ -10,7 +10,9 @@ function toast(m,e){const t=$('#toast');t.textContent=m;t.className=e?'e':'';t.s
 let ON=true;
 async function api(url,body){if(window.__foff){const e0=new Error('مفيش اتصال بالسيرفر');e0.net=1;throw e0}
   let r;try{r=await fetch(url,{method:'POST',headers:{authorization:'Bearer '+token},body:JSON.stringify(body||{})})}catch(x){ON=false;badg();const e=new Error('مفيش اتصال بالسيرفر — الشغل أوفلاين');e.net=1;throw e}
-  ON=true;const j=await r.json().catch(()=>({error:'مشكلة في الاتصال'}));
+  const j=await r.json().catch(()=>null);
+  if(r.status>=502&&r.status<=504||!j){ON=false;badg();const e=new Error('مفيش اتصال بالسيرفر — الشغل أوفلاين');e.net=1;throw e}
+  ON=true;
   if(r.status===402){LIC=(j&&j.lic)||{state:'locked'};D=null;render();throw new Error(j.error)}
   if(r.status===401&&url!=='/api/login'){token='';localStorage.tok='';D=null;render();throw new Error(j.error)}if(!r.ok){const er=new Error(j.error||'خطأ');er.need=j.need;throw er}return j}
 async function op(name,data,ok){try{const j=await api('/api/op',{op:name,data});D=j.data;LIC=D.lic||LIC;idx();cache();if(ok!==false)toast(ok||'تم الحفظ ✓');return j.result}catch(e){if(!e.need)toast(e.message,1);throw e}}
