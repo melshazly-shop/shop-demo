@@ -20,7 +20,10 @@ function seed(){
     for(const s of sz)for(const k of cl){const v={id:uid(),productId:p.id,size:s,color:k,barcode:String(++db.seq.bc)};db.variants.push(v);
       db.stock['b1|'+v.id]=3+Math.floor(Math.random()*8);db.stock['b2|'+v.id]=Math.floor(Math.random()*6);}}
 }
+const _existed=fs.existsSync(FILE);
 if(fs.existsSync(FILE))db=JSON.parse(fs.readFileSync(FILE,'utf8'));else seed();
+const LIC=require('./lic.js');LIC.init(DIR,_existed);
+if(!db.images)db.images={};
 for(const k of ['shifts','parked','corrections','audit','damaged']) if(!db[k])db[k]=k==='damaged'?{}:[];
 let dirty=true;
 function save(){if(!dirty)return;dirty=false;fs.writeFileSync(FILE+'.tmp',JSON.stringify(db));fs.renameSync(FILE+'.tmp',FILE);
@@ -64,6 +67,7 @@ const ops={
   const oldPrice=p.price;
   Object.assign(p,{name:String(product.name||'').trim(),category:product.category||'',cost:+product.cost||0,price:+product.price||0});
   if(!p.name)err('اسم الصنف مطلوب');
+  if(product.image){const m=/^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+\/=]+)$/.exec(String(product.image));if(!m||m[2].length>260000)err('الصورة غير صالحة أو كبيرة');db.images[p.id]=product.image;p.img=Date.now()}
   if(oldPrice!=null&&oldPrice!==p.price)log(u,'تغيير سعر',p.name+': '+oldPrice+' ← '+p.price,{kind:'price_change'});
   for(const v of variants||[]){
     let x=db.variants.find(y=>y.productId===p.id&&y.size===v.size&&y.color===v.color);
@@ -228,23 +232,34 @@ function view(u){expireParked();
    shifts:db.shifts.filter(s=>(isMgr(u)?mine(s.branch):s.userId===u.id)).slice(-200).map(s=>s.closedAt?s:{id:s.id,branch:s.branch,userId:s.userId,user:s.user,openedAt:s.openedAt,float:s.float,closedAt:null}),
    parked:db.parked.filter(p=>p.state==='parked'&&mine(p.branch)),corrections:isMgr(u)?db.corrections.filter(c=>c.status==='open'&&mine(c.branch)):[],
    transfers:db.transfers.filter(t=>mine(t.from)||mine(t.to)),receipts:isMgr(u)?db.receipts.filter(r=>mine(r.branch)):[],stocktakes:db.stocktakes.filter(r=>isMgr(u)?mine(r.branch):r.userId===u.id).slice(-60),
-   audit:own?db.audit.slice(0,300):[],users:own?db.users.map(x=>({id:x.id,name:x.name,username:x.username,role:x.role,branch:x.branch})):[]};
+   lic:LIC.status(),audit:own?db.audit.slice(0,300):[],users:own?db.users.map(x=>({id:x.id,name:x.name,username:x.username,role:x.role,branch:x.branch})):[]};
 }
 const MIME={'.html':'text/html;charset=utf-8','.js':'text/javascript','.css':'text/css','.svg':'image/svg+xml','.json':'application/json','.png':'image/png'};
 const fails={};
 http.createServer((req,res)=>{
   const send=(c,o)=>{res.writeHead(c,{'content-type':'application/json;charset=utf-8'});res.end(JSON.stringify(o))};
-  if(!req.url.startsWith('/api/')){let f=req.url.split('?')[0];if(f==='/')f='/index.html';const WEB=['/index.html','/app.css','/app.js'];if(!WEB.includes(f)){res.writeHead(404);return res.end()}const p=path.join(__dirname,f);
-    if(!fs.existsSync(p)){res.writeHead(404);return res.end()}
+  if(req.url.startsWith('/img/')){if(!LIC.ok()){res.writeHead(402);return res.end()}const pid=req.url.slice(5).split('?')[0];const d=db.images[pid];const m=d&&/^data:(image\/[a-z]+);base64,(.*)$/.exec(d);if(!m){res.writeHead(404);return res.end()}res.writeHead(200,{'content-type':m[1],'cache-control':'public,max-age=31536000,immutable'});return res.end(Buffer.from(m[2],'base64'))}
+  if(!req.url.startsWith('/api/')){let f=req.url.split('?')[0];if(f==='/')f='/index.html';const PUBD=fs.existsSync(path.join(__dirname,'public'))?path.join(__dirname,'public'):__dirname;if(PUBD===__dirname&&!['/index.html','/app.css','/app.js'].includes(f)){res.writeHead(404);return res.end()}
+    const p=path.join(PUBD,path.normalize(f));
+    if(!p.startsWith(PUBD)||!fs.existsSync(p)){res.writeHead(404);return res.end()}
     res.writeHead(200,{'content-type':MIME[path.extname(p)]||'application/octet-stream','cache-control':'no-cache'});return fs.createReadStream(p).pipe(res)}
   let body='';req.on('data',d=>{body+=d;if(body.length>5e6)req.destroy()});req.on('end',()=>{
     try{const j=body?JSON.parse(body):{};
+      if(req.url==='/api/license')return send(200,LIC.status());
+      if(req.url==='/api/activate'){const ip=req.socket.remoteAddress;if((fails['a'+ip]||0)>=8)return send(429,{error:'محاولات كتير، استنى شوية'});const r=LIC.activate(j.code);if(!r.ok){fails['a'+ip]=(fails['a'+ip]||0)+1;setTimeout(()=>fails['a'+ip]=0,6e5);return send(400,{error:r.error})}return send(200,r.status)}
+      if(!LIC.ok())return send(402,{error:'النظام مقفول. محتاج كود تفعيل',locked:true,lic:LIC.status()});
       if(req.url==='/api/login'){const ip=req.socket.remoteAddress;if((fails[ip]||0)>=10)return send(429,{error:'محاولات كتير، استنى شوية'});
         const u=db.users.find(x=>x.username===j.username&&x.pin===hash(j.pin));
         if(!u){fails[ip]=(fails[ip]||0)+1;setTimeout(()=>fails[ip]=0,6e5);return send(401,{error:'بيانات الدخول غلط'})}
         const t=crypto.randomBytes(16).toString('hex');sessions[t]=u.id;return send(200,{token:t})}
       const u=db.users.find(x=>x.id===sessions[(req.headers.authorization||'').replace('Bearer ','')]);
       if(!u)return send(401,{error:'سجل دخول من جديد'});
+      if(req.url==='/api/live'){if(u.role!=='owner')return send(403,{error:'للمالك فقط'});const td=dkey(new Date());
+        const sm=a=>a.filter(s=>!s.ref).reduce((o,s)=>{o.total+=s.total;o.n++;o.units+=s.items.reduce((x,i)=>x+(i.qty>0?i.qty:0),0);return o},{total:0,n:0,units:0});
+        const today=db.sales.filter(s=>dkey(s.date)===td);const t=sm(today);const net=today.reduce((a,s)=>a+s.total,0);
+        return send(200,{now:new Date().toISOString(),today:{total:t.total,net,n:t.n,units:t.units,atv:t.n?t.total/t.n:0,upt:t.n?t.units/t.n:0},
+          byBranch:db.branches.map(b=>{const x=sm(today.filter(s=>s.branch===b.id));return{id:b.id,name:b.name,total:x.total,n:x.n}}),
+          latest:db.sales.slice(-25).reverse().map(s=>({no:s.no,date:s.date,branch:s.branch,user:s.user,total:s.total,pay:s.pay,units:s.items.reduce((x,i)=>x+i.qty,0),ref:s.ref||null}))})}
       if(req.url==='/api/data')return send(200,view(u));
       if(req.url==='/api/op'){const f=ops[j.op];if(!f)return send(400,{error:'عملية غير معروفة'});const r=f(u,j.data||{});dirty=true;return send(200,{result:r,data:view(u)})}
       send(404,{error:'not found'});
