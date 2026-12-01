@@ -39,7 +39,7 @@ function schedulePush(){if(!HF_REPO||!HF_TOK)return;clearTimeout(pushTimer);push
 const _save=save;save=function(){if(!dirty)return;_save();schedulePush()};
 const shutdown=sig=>{save();Promise.race([push(),new Promise(r=>setTimeout(r,4000))]).then(()=>process.exit())};
 process.on('SIGINT',shutdown);process.on('SIGTERM',shutdown);
-const sessions={};
+if(!db.sess)db.sess={};const sessions=db.sess;
 const log=(u,action,detail,x={})=>{db.audit.unshift({t:new Date().toISOString(),user:u.name,userId:u.id,branch:u.branch||x.branch||null,action,detail,...x});if(db.audit.length>20000)db.audit.length=20000};
 const st=(b,v)=>db.stock[b+'|'+v]||0, addst=(b,v,q)=>{db.stock[b+'|'+v]=st(b,v)+q};
 const addDmg=(b,v,q)=>{db.damaged[b+'|'+v]=(db.damaged[b+'|'+v]||0)+q};
@@ -260,7 +260,7 @@ http.createServer((req,res)=>{
       if(req.url==='/api/login'){const ip=req.socket.remoteAddress;if((fails[ip]||0)>=10)return send(429,{error:'محاولات كتير، استنى شوية'});
         const u=db.users.find(x=>x.username===j.username&&x.pin===hash(j.pin));
         if(!u){fails[ip]=(fails[ip]||0)+1;setTimeout(()=>fails[ip]=0,6e5);return send(401,{error:'بيانات الدخول غلط'})}
-        const t=crypto.randomBytes(16).toString('hex');sessions[t]=u.id;return send(200,{token:t})}
+        const t=crypto.randomBytes(16).toString('hex');sessions[t]=u.id;dirty=true;return send(200,{token:t})}
       const u=db.users.find(x=>x.id===sessions[(req.headers.authorization||'').replace('Bearer ','')]);
       if(!u)return send(401,{error:'سجل دخول من جديد'});
       if(req.url==='/api/live'){if(u.role!=='owner')return send(403,{error:'للمالك فقط'});const td=dkey(new Date());
