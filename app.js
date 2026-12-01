@@ -65,9 +65,12 @@ function render(){const app=$('#app');
   if(LIC&&LIC.state==='locked'){lockScreen();return}
   if(!D){app.innerHTML='<div class="login card"><div class="brand">إدارة المحل</div><p class="mute">سجل دخول للمتابعة</p><div class="f"><input id="lu" placeholder="اسم المستخدم" autocapitalize="none"></div><div class="f"><input id="lp" type="password" placeholder="الرقم السري" inputmode="numeric"></div><button class="btn big" id="lb">دخول</button></div>';
     const go=async()=>{try{const j=await api('/api/login',{username:$('#lu').value.trim(),pin:$('#lp').value});token=j.token;localStorage.tok=token;await load();idx();view='dash';render()}catch(e){toast(e.message,1)}};$('#lb').onclick=go;$('#lp').onkeydown=e=>{if(e.key==='Enter')go()};return}
-  const nav=NAV.filter(n=>!n[3]||(n[3]===1&&isMgr())||(n[3]==='ns'&&!isOwner())||(n[3]==='o'&&isOwner())).map(n=>'<button class="nav '+(view===n[0]?'on':'')+'" data-v="'+n[0]+'"><i>'+n[1]+'</i>'+n[2]+'</button>').join('');
-  app.innerHTML='<div class="layout"><div class="side"><div class="brand">'+esc(D.settings.shop)+'</div>'+nav+licPill()+'<div class="who">'+esc(D.me.name)+'<br><a href="#" id="lo" style="color:#f0dcae">خروج</a></div></div><div class="main" id="main"></div></div>';
-  app.querySelectorAll('.nav').forEach(b=>b.onclick=()=>{view=b.dataset.v;S={};$('#toast').style.display='none';render()});$('#lo').onclick=e=>{e.preventDefault();token='';localStorage.tok='';D=null;render()};
+  const items=NAV.filter(n=>!n[3]||(n[3]===1&&isMgr())||(n[3]==='ns'&&!isOwner())||(n[3]==='o'&&isOwner()));
+  const nav=items.map((n,i)=>'<button class="nav '+(i>3?'extra ':'')+(view===n[0]?'on':'')+'" data-v="'+n[0]+'"><i>'+n[1]+'</i>'+n[2]+'</button>').join('');
+  const sheet='<div class="sheet" id="sheet"><div class="sheet-in"><div class="sheet-h">كل الشاشات<button id="sheetx">✕</button></div><div class="sheet-g">'+items.map(n=>'<button class="snav" data-v="'+n[0]+'"><i>'+n[1]+'</i>'+esc(n[2])+'</button>').join('')+'</div></div></div>';
+  app.innerHTML='<div class="layout"><div class="side"><div class="brand">'+esc(D.settings.shop)+'</div>'+nav+'<button class="nav morebtn" id="morebtn"><i>☰</i>المزيد</button>'+licPill()+'<div class="who">'+esc(D.me.name)+'<br><a href="#" id="lo" style="color:#f0dcae">خروج</a></div></div><div class="main" id="main"></div></div>'+sheet;
+  app.querySelectorAll('.nav[data-v],.snav').forEach(b=>b.onclick=()=>{view=b.dataset.v;S={};$('#toast').style.display='none';render()});$('#lo').onclick=e=>{e.preventDefault();token='';localStorage.tok='';D=null;render()};
+  $('#morebtn').onclick=()=>$('#sheet').classList.add('open');$('#sheetx').onclick=()=>$('#sheet').classList.remove('open');$('#sheet').onclick=e=>{if(e.target.id==='sheet')$('#sheet').classList.remove('open')};
   (VIEWS[view]||VIEWS.dash)($('#main'))}
 function head(t,extra=''){return '<div class="top"><h1>'+t+'</h1>'+extra+'</div>'}
 function branchSel(){if(!isOwner())return'';return '<select id="bsel" style="width:auto">'+D.branches.map(b=>'<option value="'+b.id+'"'+(b.id===myBranch()?' selected':'')+'>'+esc(b.name)+'</option>').join('')+'</select>'}
