@@ -93,16 +93,17 @@ const ops={
   if(s.variance!==0)log(u,'فرق درج','فرق '+s.variance+' على '+s.user,{kind:'variance',amount:s.variance,branch:s.branch,subject:s.user,subjectId:s.userId});
   return s},
  // ---- sales ----
- sale(u,{branch,items,discount,pay,ref,note,paid,approver,date}){
+ sale(u,{branch,items,discount,pay,ref,note,paid,approver,date,cuid,cno,off}){
   branch=branchOf(u,branch);if(!items||!items.length)err('الفاتورة فاضية');
-  let when=new Date();if(date){if(u.role!=='owner')err('تسجيل فاتورة بتاريخ قديم للمالك فقط');when=new Date(date);if(isNaN(when))err('تاريخ غير صحيح')}
-  let sh=null;if(u.role!=='owner'){sh=openShift(u);if(!sh)err('افتح الوردية الأول');if(sh.branch!==branch)err('الوردية على فرع تاني')}
-  let orig=null;if(ref){orig=db.sales.find(s=>s.no===+ref&&!s.ref&&!s.voidOf);if(!orig)err('فاتورة أصلية مش موجودة');if(orig.voided)err('الفاتورة دي ملغية');if(u.role!=='owner'&&orig.branch!==branch)err('فاتورة من فرع تاني')}
-  let sub=0,gross=0;const lines=[],reasons=[],cum={},oos=[];let level='cashier';const up=l=>{if(rank[l]>rank[level])level=l};
+  if(cuid){const dup=db.sales.find(x=>x.cuid===cuid);if(dup)return dup}
+  let when=new Date();if(date){if(u.role!=='owner'&&!off)err('تسجيل فاتورة بتاريخ قديم للمالك فقط');when=new Date(date);if(isNaN(when))err('تاريخ غير صحيح')}
+  let sh=null;if(u.role!=='owner'){sh=openShift(u);if(!sh){if(off)sh=null;else err('افتح الوردية الأول')}else if(sh.branch!==branch)err('الوردية على فرع تاني')}
+  let orig=null;if(ref){orig=db.sales.find(s=>(s.no===+ref||(s.cno&&s.cno===String(ref).trim()))&&!s.ref&&!s.voidOf);if(!orig)err('فاتورة أصلية مش موجودة');if(orig.voided)err('الفاتورة دي ملغية');if(u.role!=='owner'&&orig.branch!==branch)err('فاتورة من فرع تاني')}
+  let sub=0,gross=0;const lines=[],reasons=[],cum={},oos=[];let level='cashier';const up=l=>{if(off)return;if(rank[l]>rank[level])level=l};
   const overrides=[];let hasNeg=false;
   for(const it of items){const v=db.variants.find(x=>x.id===it.variantId);if(!v)err('صنف غير معروف');
     const q=+it.qty|0;if(!q)continue;const p=db.products.find(x=>x.id===v.productId);
-    if(q>0){cum[v.id]=(cum[v.id]||0)+q;const short=cum[v.id]-Math.max(0,st(branch,v.id));if(short>0){if(!it.oos)err('الكمية غير متاحة: '+p.name+' '+v.size+' '+v.color);up('manager');if(!reasons.includes('بيع بدون رصيد'))reasons.push('بيع بدون رصيد');oos.push({variantId:v.id,qty:Math.min(short,q),name:p.name+' '+v.size+' '+v.color})}}
+    if(q>0){cum[v.id]=(cum[v.id]||0)+q;const short=cum[v.id]-Math.max(0,st(branch,v.id));if(short>0){if(!it.oos&&!off)err('الكمية غير متاحة: '+p.name+' '+v.size+' '+v.color);if(!off)up('manager');if(!reasons.includes('بيع بدون رصيد'))reasons.push('بيع بدون رصيد');oos.push({variantId:v.id,qty:Math.min(short,q),name:p.name+' '+v.size+' '+v.color,sync:!!off})}}
     const price=+it.price;if(isNaN(price)||price<0)err('سعر غير صحيح');
     const line={variantId:v.id,qty:q,price,cost:p.cost};
     if(q>0){gross+=price*q;if(price!==p.price){overrides.push(p.name+' '+p.price+' ← '+price);up('manager');reasons.push('تغيير سعر')}}
@@ -120,11 +121,12 @@ const ops={
   if(total>0&&pd<total)err('المدفوع أقل من إجمالي الفاتورة');if(total<=0)pd=total;
   for(const l of lines)applyLine(branch,l,-1);
   const s={id:uid(),no:++db.seq.inv,date:when.toISOString(),branch,user:u.name,userId:u.id,shiftId:sh&&sh.id,items:lines,discount:disc,total,paid:pd,change:Math.max(0,pd-total),pay:pay||'cash',ref:orig?orig.no:null,noRcpt,note:note||''};
+  if(cuid){s.cuid=cuid;s.cno=cno||'';s.off=1}
   db.sales.push(s);
   const ex=ap?{approver:ap.name}:{};
   log(u,s.ref||noRcpt?'مرتجع/استبدال':'بيع','فاتورة '+s.no+' = '+s.total,{kind:'sale',amount:total,branch,...ex});
   if(disc>0)log(u,'خصم','فاتورة '+s.no+': '+disc+(ap?' (اعتماد '+ap.name+')':''),{kind:'discount',amount:disc,branch,...ex});
-  oos.forEach(o=>{db.corrections.push({id:uid(),t:s.date,branch,variantId:o.variantId,qty:o.qty,saleNo:s.no,by:u.name,approver:ap&&ap.name,status:'open'});log(u,'بيع بدون رصيد (تصحيح مخزون مطلوب)','فاتورة '+s.no+': '+o.name+' × '+o.qty,{kind:'oos_override',branch,...ex})});
+  oos.forEach(o=>{db.corrections.push({id:uid(),t:s.date,branch,variantId:o.variantId,qty:o.qty,saleNo:s.no,by:u.name,approver:o.sync?'مزامنة أوفلاين':ap&&ap.name,status:'open'});log(u,'بيع بدون رصيد (تصحيح مخزون مطلوب)','فاتورة '+s.no+': '+o.name+' × '+o.qty+(o.sync?' (مزامنة أوفلاين)':''),{kind:'oos_override',branch,...ex})});
   overrides.forEach(o=>log(u,'تغيير سعر في الفاتورة','فاتورة '+s.no+': '+o,{kind:'price_override',branch,...ex}));
   if(hasNeg){const rv=lines.filter(l=>l.qty<0).reduce((a,l)=>a-l.qty*l.price,0);log(u,noRcpt?'مرتجع بدون فاتورة':'مرتجع','فاتورة '+s.no+(s.ref?' على '+s.ref:'')+' قيمة '+rv+' ('+lines.filter(l=>l.qty<0).map(l=>({size:'مقاس',defect:'عيب',changed:'غيّر رأيه'}[l.reason])).join('،')+')',{kind:'return',amount:rv,branch,...ex})}
   return s},
@@ -210,6 +212,12 @@ const ops={
  resumePark(u,{id}){const p=db.parked.find(x=>x.id===id);if(!p||p.state!=='parked')err('الفاتورة المعلقة مش موجودة');if(u.role!=='owner'&&p.branch!==u.branch)err('غير مسموح');p.state='resumed';p.endedAt=new Date().toISOString();return p},
  clearPark(u,{id}){const p=db.parked.find(x=>x.id===id);if(!p||p.state!=='parked')err('الفاتورة المعلقة مش موجودة');if(u.role!=='owner'&&p.branch!==u.branch)err('غير مسموح');
   p.state='cleared';p.endedAt=new Date().toISOString();const amt=p.cart.reduce((a,x)=>a+x.price*x.qty,0);log(u,'مسح فاتورة معلقة',(p.label||'معلقة')+' ('+p.cart.length+' سطر) بقيمة '+amt+' — صاحبها '+p.user,{kind:'parked_cleared',amount:amt,branch:p.branch,subject:p.user,subjectId:p.userId});return p},
+ syncSales(u,{sales}){if(!sales||!sales.length)err('مفيش فواتير');if(sales.length>500)err('عدد الفواتير كبير');
+  const out=[];for(const s of sales){try{const dup=s.cuid&&db.sales.find(x=>x.cuid===s.cuid);
+    if(dup){out.push({cuid:s.cuid,ok:1,no:dup.no,dup:1});continue}
+    const r=ops.sale(u,{branch:s.branch,items:s.items,discount:s.discount,pay:s.pay,paid:s.paid,note:s.note,date:s.date,cuid:s.cuid,cno:s.cno,off:1});
+    out.push({cuid:s.cuid,ok:1,no:r.no})}catch(e){out.push({cuid:s.cuid,ok:0,error:e.user?e.message:'خطأ في السيستم'})}}
+  const okN=out.filter(x=>x.ok&&!x.dup).length;if(okN)log(u,'مزامنة فواتير أوفلاين',okN+' فاتورة من جهاز '+(sales[0].cno||'').split('-')[0]);return {results:out}},
  correctionResolve(u,{id,note}){if(!isMgr(u))err('للمدير فقط');const c=db.corrections.find(x=>x.id===id);if(!c||c.status!=='open')err('غير موجود');if(u.role!=='owner'&&u.branch!==c.branch)err('غير مسموح');
   c.status='resolved';c.resolvedBy=u.name;c.resolvedAt=new Date().toISOString();c.note=note||'';log(u,'تصحيح مخزون تم','بيع بدون رصيد فاتورة '+c.saleNo,{kind:'stock_adjust',branch:c.branch})},
  saveUser(u,{user}){if(u.role!=='owner')err('للمالك فقط');let x=db.users.find(y=>y.id===user.id);
